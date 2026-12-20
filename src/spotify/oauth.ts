@@ -135,7 +135,7 @@ export class SpotifyAuthManager {
     if (!tokens) {
       throw new LaudeError(
         "not_authenticated",
-        "Spotify is not connected yet. Run 'npx -y laude connect' or ask Claude to connect Spotify."
+        "Spotify is not connected yet. Run 'npx -y laude-mcp connect' or ask Claude to connect Spotify."
       );
     }
 
@@ -153,7 +153,7 @@ export class SpotifyAuthManager {
     if (!tokens) {
       throw new LaudeError(
         "not_authenticated",
-        "Spotify is not connected yet. Run 'npx -y laude connect' or ask Claude to connect Spotify."
+        "Spotify is not connected yet. Run 'npx -y laude-mcp connect' or ask Claude to connect Spotify."
       );
     }
     const refreshed = await this.refreshAccessToken(tokens);
@@ -168,7 +168,7 @@ export class SpotifyAuthManager {
     if (!this.clientId) {
       throw new LaudeError(
         "not_authenticated",
-        "SPOTIFY_CLIENT_ID is missing. Set it with 'npx -y laude connect --client-id YOUR_ID' or in your environment."
+        "SPOTIFY_CLIENT_ID is missing. Set it with 'npx -y laude-mcp connect --client-id YOUR_ID' or in your environment."
       );
     }
 
@@ -201,7 +201,7 @@ export class SpotifyAuthManager {
           this.logger.warn("spotify_token_refresh_failed", { status: response.status });
           throw new LaudeError(
             "not_authenticated",
-            "Your Spotify session expired. Run 'npx -y laude connect' or ask Claude to reconnect Spotify."
+            "Your Spotify session expired. Run 'npx -y laude-mcp connect' or ask Claude to reconnect Spotify."
           );
         }
 
@@ -450,7 +450,7 @@ export class SpotifyAuthManager {
             res.end(
               renderErrorPageHtml(
                 "Invalid setup link",
-                "Start setup again from Claude Desktop or run 'npx -y laude connect'."
+                "Start setup again from Claude Desktop or run 'npx -y laude-mcp connect'."
               )
             );
             return;

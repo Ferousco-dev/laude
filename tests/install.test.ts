@@ -30,7 +30,7 @@ test("installForClaudeDesktop creates new config when missing and registers npx 
       mcpServers: { laude: { command: string; args: string[] } };
     };
     assert.equal(written.mcpServers.laude.command, "npx");
-    assert.deepEqual(written.mcpServers.laude.args, ["-y", "laude-mcp"]);
+    assert.deepEqual(written.mcpServers.laude.args, ["-y", "laude-mcp@latest"]);
 
     const persisted = new ConfigManager(dataDir).read();
     assert.equal(persisted.spotifyClientId, "client-id-123456");
@@ -97,4 +97,22 @@ test("installForClaudeDesktop refuses to overwrite invalid JSON config files", (
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+import { checkForUpdate, isNewerVersion } from "../src/cli/update.js";
+
+test("isNewerVersion compares semver versions and checkForUpdate detects newer npm releases", async () => {
+  assert.equal(isNewerVersion("0.1.0", "0.1.1"), true);
+  assert.equal(isNewerVersion("0.1.1", "0.2.0"), true);
+  assert.equal(isNewerVersion("0.1.1", "0.1.1"), false);
+  assert.equal(isNewerVersion("0.2.0", "0.1.9"), false);
+
+  const result = await checkForUpdate(async () =>
+    new Response(JSON.stringify({ version: "9.9.9" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    })
+  );
+  assert.equal(result.updateAvailable, true);
+  assert.equal(result.latestVersion, "9.9.9");
 });

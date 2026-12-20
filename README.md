@@ -51,6 +51,7 @@ Once connected, talk to Claude normally:
 | `npx -y laude-mcp connect` | Connects your Spotify account via PKCE OAuth |
 | `npx -y laude-mcp disconnect` | Removes saved Spotify tokens from Keychain and disk |
 | `npx -y laude-mcp status` | Shows Claude Desktop install and Spotify connection status |
+| `npx -y laude-mcp update` | Checks npm for updates and keeps Claude Desktop on latest |
 | `npx -y laude-mcp` | Runs the MCP server over stdio (used by Claude Desktop) |
 
 ## MCP tools

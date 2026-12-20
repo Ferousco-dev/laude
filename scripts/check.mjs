@@ -29,6 +29,7 @@ const bannedInSrc = [
   { regex: /:\s*any\b|\bas\s+any\b|<any>/g, rule: "ARCH-3", msg: "Avoid 'any' in strict TypeScript" },
   { regex: /@ts-ignore|@ts-nocheck/g, rule: "ARCH-3", msg: "Do not suppress TypeScript errors" },
   { regex: /\bTODO\b|\bFIXME\b/g, rule: "ARCH-5", msg: "Remove TODO/FIXME before merging" },
+  { regex: /npx\s+-y\s+laude(?:\s|['"`])/g, rule: "DOC-3", msg: "Use 'npx -y laude-mcp' (package name is laude-mcp, not laude)" },
   { regex: /\bconsole\.log\s*\(/g, rule: "ERR-3", msg: "Never use console.log (breaks MCP stdio). Use logger or process.stderr" }
 ];
 
