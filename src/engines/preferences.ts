@@ -24,8 +24,11 @@ export interface UserPreferencesSummary {
   dislikedCount: number;
   defaultVolume: number | null;
   explicitAllowed: boolean;
+  noRepeatHistoryCount: number;
 }
 
+const DEFAULT_NO_REPEAT_HISTORY_COUNT = 50;
+const MAX_NO_REPEAT_HISTORY_COUNT = 500;
 const MAX_HISTORY_ROWS = 1000;
 const HISTORY_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -160,6 +163,32 @@ export class PreferenceEngine {
     this.pruneOldHistory(now);
   }
 
+  getNoRepeatHistoryCount(): number {
+    const raw = this.getSetting<number>("noRepeatHistoryCount", DEFAULT_NO_REPEAT_HISTORY_COUNT);
+    if (!Number.isFinite(raw)) return DEFAULT_NO_REPEAT_HISTORY_COUNT;
+    return Math.max(1, Math.min(MAX_NO_REPEAT_HISTORY_COUNT, Math.round(raw)));
+  }
+
+  setNoRepeatHistoryCount(count: number): number {
+    const clamped = Math.max(1, Math.min(MAX_NO_REPEAT_HISTORY_COUNT, Math.round(count)));
+    this.setSetting("noRepeatHistoryCount", clamped);
+    return clamped;
+  }
+
+  getLastPlayedTrackIds(limit?: number): Set<string> {
+    const count = limit !== undefined ? Math.max(0, Math.round(limit)) : this.getNoRepeatHistoryCount();
+    if (count === 0) return new Set();
+    const rows = this.database.db
+      .prepare(
+        `SELECT track_id
+         FROM listening_history
+         ORDER BY played_at DESC, id DESC
+         LIMIT ?`
+      )
+      .all(count) as Array<{ track_id: string }>;
+    return new Set(rows.map((r) => r.track_id));
+  }
+
   getRecentTrackIds(withinMs = 4 * 60 * 60 * 1000, limit = 100): Set<string> {
     const cutoff = Date.now() - withinMs;
     const rows = this.database.db
@@ -257,7 +286,8 @@ export class PreferenceEngine {
       favoriteArtists: artists,
       dislikedCount: dislikedRow.count,
       defaultVolume: this.getSetting<number | null>("defaultVolume", null),
-      explicitAllowed: this.getSetting<boolean>("explicitAllowed", true)
+      explicitAllowed: this.getSetting<boolean>("explicitAllowed", true),
+      noRepeatHistoryCount: this.getNoRepeatHistoryCount()
     };
   }
 

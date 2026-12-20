@@ -164,10 +164,18 @@ export function createLaudeMcpServer(runtime: LaudeRuntime): McpServer {
           "add_artist",
           "remove_artist",
           "dislike_current_track",
-          "set_explicit"
+          "set_explicit",
+          "set_no_repeat_count"
         ]),
         value: z.string().max(120).optional().describe("Genre name, artist name, or reason for disliking."),
-        explicitAllowed: z.boolean().optional()
+        explicitAllowed: z.boolean().optional(),
+        noRepeatHistoryCount: z
+          .number()
+          .int()
+          .min(1)
+          .max(500)
+          .optional()
+          .describe("Number of recently played tracks that will never be re-queued (default 50).")
       }
     },
     async (args) => {
@@ -218,6 +226,12 @@ export function createLaudeMcpServer(runtime: LaudeRuntime): McpServer {
           }
           case "set_explicit":
             runtime.preferences.setSetting("explicitAllowed", args.explicitAllowed ?? true);
+            return okResult({ preferences: runtime.preferences.getSummary() });
+          case "set_no_repeat_count":
+            if (args.noRepeatHistoryCount === undefined) {
+              throw new LaudeError("invalid_input", "Provide noRepeatHistoryCount between 1 and 500.");
+            }
+            runtime.preferences.setNoRepeatHistoryCount(args.noRepeatHistoryCount);
             return okResult({ preferences: runtime.preferences.getSummary() });
         }
       } catch (err) {

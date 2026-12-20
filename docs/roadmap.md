@@ -11,7 +11,7 @@
 - Core local engines:
   - SQLite persistence (`node:sqlite` + versioned migrations) and Preference Engine
   - Spotify OAuth PKCE flow (`127.0.0.1` loopback) and Web API Playback Engine
-  - Six music mode profiles, Context Engine, Music Intelligence Engine, proactive Queue Engine, and Transition Engine (with Sleep Mode fade and timer)
+  - Dynamic Claude-driven vibe context, Music Intelligence Engine (with hard no-repeat history filter and artist-based query expansion), proactive Queue Engine (refill on track change, skip, and monitor auto-restart), and Transition Engine (with Sleep Mode fade and timer)
 
 ## Now
 - Connect a real Spotify Developer app (`npx -y laude connect --client-id ...`) and test live playback inside Claude Desktop.
