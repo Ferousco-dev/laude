@@ -2,7 +2,7 @@
   "mcpServers": {
     "laude": {
       "command": "npx",
-      "args": ["-y", "laude-mcp"]
+      "args": ["-y", "laude-mcp@latest"]
     }
   }
 }

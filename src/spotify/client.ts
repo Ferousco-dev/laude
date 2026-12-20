@@ -125,7 +125,7 @@ export class SpotifyClient implements SpotifyProvider {
       this.logger.warn("spotify_forbidden", { path, status: 403 });
       throw new LaudeError(
         "premium_required",
-        "Spotify blocked this action. Make sure you are signed in with a Spotify Premium account and re-run 'laude auth' if permissions changed."
+        "Spotify blocked this action. Make sure you are signed in with a Spotify Premium account and re-run 'npx -y laude-mcp connect' if permissions changed."
       );
     }
 

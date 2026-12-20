@@ -1,6 +1,6 @@
 {
   "name": "laude-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An AI-powered adaptive music companion for developers via Claude Desktop MCP and Spotify.",
   "author": "Feranmi Oresajo",
   "license": "MIT",

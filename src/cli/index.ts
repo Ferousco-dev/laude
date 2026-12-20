@@ -9,6 +9,7 @@ import {
   installForClaudeDesktop,
   verifyMcpServerStartup
 } from "./install.js";
+import { checkForUpdate, getCurrentVersion } from "./update.js";
 
 function printHelp(): void {
   process.stdout.write(
@@ -21,6 +22,7 @@ function printHelp(): void {
       "  npx -y laude-mcp connect              Sign in to Spotify with PKCE OAuth",
       "  npx -y laude-mcp disconnect           Remove stored Spotify credentials",
       "  npx -y laude-mcp status               Check Claude Desktop installation and Spotify connection",
+      "  npx -y laude-mcp update               Check npm for updates and point Claude Desktop to latest",
       "  npx -y laude-mcp now                  Show current track, device, volume, and upcoming queue",
       "  npx -y laude-mcp mood <vibe>          Switch to any freeform vibe or activity",
       "  npx -y laude-mcp play [query]         Resume playback or search and play a track/vibe",
@@ -99,7 +101,7 @@ async function main(): Promise<void> {
         "",
         "Next steps:",
         "  1. Quit and reopen Claude Desktop so it loads Laude.",
-        "  2. Connect Spotify by running 'npx -y laude connect' or asking Claude to connect Spotify.",
+        "  2. Connect Spotify by running 'npx -y laude-mcp connect' or asking Claude to connect Spotify.",
         ""
       ].join("\n")
     );
@@ -153,6 +155,23 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (command === "update") {
+    const check = await checkForUpdate();
+    installForClaudeDesktop({ dataDir: runtime.config.dataDir });
+    if (check.updateAvailable && check.latestVersion) {
+      process.stdout.write(
+        `Update available: v${check.currentVersion} -> v${check.latestVersion}.\n`
+      );
+      process.stdout.write(
+        "Claude Desktop is configured to run laude-mcp@latest. Quit (Cmd + Q) and reopen Claude Desktop to use the latest version.\n"
+      );
+    } else {
+      process.stdout.write(`Laude is up to date (v${check.currentVersion}).\n`);
+    }
+    cleanup();
+    return;
+  }
+
   if (command === "status") {
     const claude = checkClaudeDesktopInstallation();
     const connected = runtime.auth.hasTokens();
@@ -161,6 +180,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       JSON.stringify(
         {
+          version: getCurrentVersion(),
           claudeDesktop: claude,
           spotifyConnected: connected,
           spotifyClientIdConfigured: Boolean(runtime.auth.getClientId()),
