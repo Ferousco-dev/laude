@@ -4,6 +4,7 @@ All notable changes to Laude are recorded here in plain words.
 
 ## Unreleased
 
+- Renamed npm package to `laude-mcp` (to comply with npm's package name similarity policy) while keeping both `laude-mcp` and `laude` CLI binaries.
 - Full Spotify controller & creative DJ tools:
   - Added `laude_queue_setlist`, `laude_seek`, `laude_set_playback_options` (shuffle, repeat, device transfer), `laude_like_track`, `laude_playlists` (list, play, create, add current track), and `laude_get_taste_profile` (Top Artists, Top Tracks, Recently Played).
   - Expanded Spotify OAuth PKCE scopes to cover library likes, playlist management, top taste, and recently played.

@@ -30,7 +30,7 @@ test("installForClaudeDesktop creates new config when missing and registers npx 
       mcpServers: { laude: { command: string; args: string[] } };
     };
     assert.equal(written.mcpServers.laude.command, "npx");
-    assert.deepEqual(written.mcpServers.laude.args, ["-y", "laude"]);
+    assert.deepEqual(written.mcpServers.laude.args, ["-y", "laude-mcp"]);
 
     const persisted = new ConfigManager(dataDir).read();
     assert.equal(persisted.spotifyClientId, "client-id-123456");

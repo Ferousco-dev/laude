@@ -122,7 +122,7 @@ export function installForClaudeDesktop(options: {
 
   const laudeEntry: ClaudeDesktopMcpEntry = {
     command: options.command ?? "npx",
-    args: options.args ?? ["-y", "laude"]
+    args: options.args ?? ["-y", "laude-mcp"]
   };
 
   let clientIdSaved = false;

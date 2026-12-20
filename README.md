@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="npm" src="https://img.shields.io/badge/npx-laude-C96442?style=for-the-badge">
+  <img alt="npm" src="https://img.shields.io/badge/npx-laude--mcp-C96442?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -25,8 +25,8 @@ Laude connects Claude Desktop to Spotify over MCP. Tell Claude what you are work
 ## Quick start
 
 ```bash
-npx -y laude install
-npx -y laude connect --client-id YOUR_SPOTIFY_CLIENT_ID
+npx -y laude-mcp install
+npx -y laude-mcp connect
 ```
 
 Quit and reopen **Claude Desktop**. Your existing MCP servers stay untouched (Laude backs up your config before adding itself).
@@ -47,11 +47,11 @@ Once connected, talk to Claude normally:
 
 | Command | What it does |
 |---|---|
-| `npx -y laude install` | Registers Laude in Claude Desktop and checks startup |
-| `npx -y laude connect` | Connects your Spotify account via PKCE OAuth |
-| `npx -y laude disconnect` | Removes saved Spotify tokens from Keychain and disk |
-| `npx -y laude status` | Shows Claude Desktop install and Spotify connection status |
-| `npx -y laude` | Runs the MCP server over stdio (used by Claude Desktop) |
+| `npx -y laude-mcp install` | Registers Laude in Claude Desktop and checks startup |
+| `npx -y laude-mcp connect` | Connects your Spotify account via PKCE OAuth |
+| `npx -y laude-mcp disconnect` | Removes saved Spotify tokens from Keychain and disk |
+| `npx -y laude-mcp status` | Shows Claude Desktop install and Spotify connection status |
+| `npx -y laude-mcp` | Runs the MCP server over stdio (used by Claude Desktop) |
 
 ## MCP tools
 

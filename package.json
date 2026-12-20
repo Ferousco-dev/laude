@@ -1,5 +1,5 @@
 {
-  "name": "laude",
+  "name": "laude-mcp",
   "version": "0.1.0",
   "description": "An AI-powered adaptive music companion for developers via Claude Desktop MCP and Spotify.",
   "author": "Feranmi Oresajo",
@@ -10,6 +10,7 @@
     ".": "./dist/index.js"
   },
   "bin": {
+    "laude-mcp": "./dist/cli/index.js",
     "laude": "./dist/cli/index.js"
   },
   "files": [
