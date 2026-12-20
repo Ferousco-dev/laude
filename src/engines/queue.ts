@@ -7,6 +7,7 @@ import type { PreferenceEngine } from "./preferences.js";
 
 export interface QueueStatus {
   vibe: string;
+  moodActive: boolean;
   monitoring: boolean;
   managedUpcoming: SpotifyTrack[];
   minQueueSize: number;
@@ -21,6 +22,7 @@ export class IntelligentQueueEngine {
   private refillInFlight: Promise<SpotifyTrack[]> | null = null;
   private lastObservedTrackId: string | null = null;
   private consecutiveSkips = 0;
+  private moodActive = false;
 
   constructor(
     private readonly playback: PlaybackEngine,
@@ -35,30 +37,50 @@ export class IntelligentQueueEngine {
   }
 
   startMonitoring(): void {
+    this.moodActive = true;
     if (this.timer) return;
     this.timer = setInterval(() => {
       void this.tick().catch((err) => {
         this.logger.warn("queue_monitor_tick_failed", { err });
+        this.ensureMonitorRunning();
       });
     }, this.pollIntervalMs);
     this.timer.unref();
     this.logger.info("queue_monitor_started", { pollIntervalMs: this.pollIntervalMs });
   }
 
-  stopMonitoring(): void {
+  stopMonitoring(deactivateMood = true): void {
+    if (deactivateMood) {
+      this.moodActive = false;
+    }
     if (!this.timer) return;
     clearInterval(this.timer);
     this.timer = null;
-    this.logger.info("queue_monitor_stopped");
+    this.logger.info("queue_monitor_stopped", { moodActive: this.moodActive });
+  }
+
+  ensureMonitorRunning(): boolean {
+    if (!this.moodActive || this.timer !== null) {
+      return false;
+    }
+    this.logger.warn("queue_monitor_restarted", { vibe: this.context.getCurrentMode() });
+    this.startMonitoring();
+    return true;
   }
 
   isMonitoring(): boolean {
     return this.timer !== null;
   }
 
+  isMoodActive(): boolean {
+    return this.moodActive;
+  }
+
   getStatus(): QueueStatus {
+    this.ensureMonitorRunning();
     return {
       vibe: this.context.getCurrentMode(),
+      moodActive: this.moodActive,
       monitoring: this.isMonitoring(),
       managedUpcoming: [...this.managedUpcoming],
       minQueueSize: this.minQueueSize,
@@ -75,6 +97,7 @@ export class IntelligentQueueEngine {
     adapted: boolean;
     addedTracks: SpotifyTrack[];
   }> {
+    this.ensureMonitorRunning();
     const active = vibe ?? this.context.getActiveVibe();
     this.consecutiveSkips += 1;
     let adapted = false;
@@ -85,11 +108,13 @@ export class IntelligentQueueEngine {
       adapted = true;
       this.logger.info("dj_adapted_after_skips", { vibe: active.name });
     }
-    const addedTracks = await this.ensureQueueFilled(active);
+    const addedTracks = await this.ensureQueueFilled(active, { forceAtLeastOne: true });
     return { adapted, addedTracks };
   }
 
   async tick(): Promise<SpotifyTrack[]> {
+    this.ensureMonitorRunning();
+
     const state = await this.playback.getState();
     if (!state || !state.isPlaying) {
       return [];
@@ -100,7 +125,10 @@ export class IntelligentQueueEngine {
     if (currentTrack && state.progressMs >= 30_000) {
       this.consecutiveSkips = 0;
     }
+
+    let trackChanged = false;
     if (currentTrack && currentTrack.id !== this.lastObservedTrackId) {
+      trackChanged = this.lastObservedTrackId !== null;
       this.lastObservedTrackId = currentTrack.id;
       this.removeFromManaged(currentTrack.id);
       this.preferences.recordPlay({
@@ -119,30 +147,37 @@ export class IntelligentQueueEngine {
         : Infinity;
 
     const needsRefill =
-      this.managedUpcoming.length < this.minQueueSize || remainingMs < 45_000;
+      trackChanged ||
+      this.managedUpcoming.length < this.minQueueSize ||
+      remainingMs < 45_000;
 
     if (!needsRefill) {
       return [];
     }
 
-    return this.ensureQueueFilled(activeVibe);
+    return this.ensureQueueFilled(activeVibe, { forceAtLeastOne: trackChanged });
   }
 
-  async ensureQueueFilled(vibe?: ActiveVibe): Promise<SpotifyTrack[]> {
+  async ensureQueueFilled(
+    vibe?: ActiveVibe,
+    options: { forceAtLeastOne?: boolean } = {}
+  ): Promise<SpotifyTrack[]> {
+    this.ensureMonitorRunning();
+
     // PERF-2: Single-flight lock ensures overlapping monitor ticks never double-queue tracks.
     if (this.refillInFlight) {
       return this.refillInFlight;
     }
 
     const active = vibe ?? this.context.getActiveVibe();
-    this.refillInFlight = this.doRefill(active).finally(() => {
+    this.refillInFlight = this.doRefill(active, options.forceAtLeastOne ?? false).finally(() => {
       this.refillInFlight = null;
     });
 
     return this.refillInFlight;
   }
 
-  private async doRefill(vibe: ActiveVibe): Promise<SpotifyTrack[]> {
+  private async doRefill(vibe: ActiveVibe, forceAtLeastOne: boolean): Promise<SpotifyTrack[]> {
     let spotifyQueueIds = new Set<string>();
     let currentTrackId: string | null = null;
     try {
@@ -162,13 +197,18 @@ export class IntelligentQueueEngine {
       }
     }
 
-    const needed = Math.max(0, this.minQueueSize - this.managedUpcoming.length);
+    let needed = Math.max(0, this.minQueueSize - this.managedUpcoming.length);
+    if (needed === 0 && forceAtLeastOne) {
+      needed = 1;
+    }
     if (needed === 0) {
       return [];
     }
 
+    const lastPlayedIds = this.preferences.getLastPlayedTrackIds();
     const excludeTrackIds = new Set<string>([
       ...spotifyQueueIds,
+      ...lastPlayedIds,
       ...this.managedUpcoming.map((t) => t.id),
       ...(currentTrackId ? [currentTrackId] : [])
     ]);

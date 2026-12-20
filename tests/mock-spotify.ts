@@ -60,6 +60,7 @@ export class MockSpotifyProvider implements SpotifyProvider {
   skipCalls = 0;
   previousCalls = 0;
   searchDelayMs = 0;
+  searchQueriesCalled: string[] = [];
 
   async getPlaybackState(): Promise<PlaybackState | null> {
     return this.playbackState;
@@ -146,7 +147,8 @@ export class MockSpotifyProvider implements SpotifyProvider {
     };
   }
 
-  async searchTracks(_query: string, limit = 15): Promise<SpotifyTrack[]> {
+  async searchTracks(query: string, limit = 15): Promise<SpotifyTrack[]> {
+    this.searchQueriesCalled.push(query);
     if (this.searchDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.searchDelayMs));
     }

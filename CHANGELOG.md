@@ -4,6 +4,10 @@ All notable changes to Laude are recorded here in plain words.
 
 ## Unreleased
 
+- Fixed auto-DJ repeats and dry queues:
+  - Hard-filtered the last `N` played tracks (configurable via `manage_preferences` `set_no_repeat_count`, default `50`) in both track selection and queue refilling instead of using a soft score penalty.
+  - Triggered queue refills on track change and on user skips, and logged + auto-restarted the queue monitor if it stops while a mood is active.
+  - Expanded search query variety once the initial mood seed queries run out by generating new queries from artists discovered in the mood and the user's favourite artists.
 - Fixed remaining `npx -y laude` references in error/help text to `npx -y laude-mcp` (and added a static check in `scripts/check.mjs` so it cannot regress).
 - Added `npx -y laude-mcp update` self-update check and switched Claude Desktop registration to `laude-mcp@latest` (v0.1.1).
 - Renamed npm package to `laude-mcp` (to comply with npm's package name similarity policy) while keeping both `laude-mcp` and `laude` CLI binaries.

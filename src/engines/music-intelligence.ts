@@ -19,9 +19,12 @@ interface ScoredTrack {
 }
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60_000;
+const MAX_DISCOVERED_ARTISTS = 40;
 
 export class MusicIntelligenceEngine {
   private queryCursor = new Map<string, number>();
+  private discoveredArtists = new Map<string, string[]>();
+  private expansionCursor = new Map<string, number>();
   private playlistCache: { items: SpotifyPlaylistSummary[]; fetchedAt: number } | null = null;
 
   constructor(
@@ -31,21 +34,25 @@ export class MusicIntelligenceEngine {
   ) {}
 
   rotateSeed(vibe: ActiveVibe): void {
-    const len = Math.max(1, vibe.searchQueries.length);
     const current = this.queryCursor.get(vibe.name) ?? 0;
-    this.queryCursor.set(vibe.name, (current + 1) % len);
+    this.queryCursor.set(vibe.name, current + 1);
+    const exp = this.expansionCursor.get(vibe.name) ?? 0;
+    this.expansionCursor.set(vibe.name, exp + 1);
+  }
+
+  getDiscoveredArtists(vibeName: string): string[] {
+    return [...(this.discoveredArtists.get(vibeName) ?? [])];
   }
 
   async selectTracks(options: SelectionOptions): Promise<SpotifyTrack[]> {
     const { vibe } = options;
     const dislikedIds = this.preferences.getDislikedTrackIds();
-    const recentIds = this.preferences.getRecentTrackIds();
+    const lastPlayedIds = this.preferences.getLastPlayedTrackIds();
     const explicitAllowed = this.preferences.getSetting<boolean>("explicitAllowed", true);
-    const favoriteArtists = this.preferences
-      .getFavoriteArtists()
-      .map((a) => a.artistName.toLowerCase());
+    const favoriteArtistsList = this.preferences.getFavoriteArtists().map((a) => a.artistName);
+    const favoriteArtistsLower = favoriteArtistsList.map((a) => a.toLowerCase());
 
-    const queries = this.pickQueries(vibe);
+    const queries = this.pickQueries(vibe, favoriteArtistsList);
     const candidateMap = new Map<string, { track: SpotifyTrack; fromUserPlaylist: boolean }>();
 
     const [searches, playlistTracks] = await Promise.all([
@@ -66,6 +73,7 @@ export class MusicIntelligenceEngine {
       if (!candidateMap.has(track.id)) {
         candidateMap.set(track.id, { track, fromUserPlaylist: true });
       }
+      this.recordDiscoveredArtists(vibe.name, track.artists);
     }
 
     for (const batch of searches) {
@@ -73,10 +81,16 @@ export class MusicIntelligenceEngine {
         if (!candidateMap.has(track.id)) {
           candidateMap.set(track.id, { track, fromUserPlaylist: false });
         }
+        this.recordDiscoveredArtists(vibe.name, track.artists);
       }
     }
 
-    const blockedIds = new Set<string>([...dislikedIds, ...(options.excludeTrackIds ?? [])]);
+    // Hard filter: never re-pick disliked tracks, already queued tracks, or the last N played tracks.
+    const blockedIds = new Set<string>([
+      ...dislikedIds,
+      ...lastPlayedIds,
+      ...(options.excludeTrackIds ?? [])
+    ]);
     const scored: ScoredTrack[] = [];
 
     for (const entry of candidateMap.values()) {
@@ -85,7 +99,7 @@ export class MusicIntelligenceEngine {
       if (!explicitAllowed && track.explicit) continue;
       if (track.durationMs > 0 && track.durationMs < 45_000) continue;
 
-      const score = this.scoreTrack(track, vibe, recentIds, favoriteArtists, fromUserPlaylist);
+      const score = this.scoreTrack(track, vibe, favoriteArtistsLower, fromUserPlaylist);
       scored.push({ track, score });
     }
 
@@ -117,23 +131,81 @@ export class MusicIntelligenceEngine {
       requested: options.count,
       selected: chosen.length,
       candidatePool: candidateMap.size,
-      fromPlaylists: playlistTracks.length
+      fromPlaylists: playlistTracks.length,
+      queryCount: queries.length
     });
 
     return chosen;
   }
 
-  private pickQueries(vibe: ActiveVibe): string[] {
+  private recordDiscoveredArtists(vibeName: string, artists: readonly string[]): void {
+    const existing = this.discoveredArtists.get(vibeName) ?? [];
+    const seen = new Set(existing.map((a) => a.toLowerCase()));
+    for (const artist of artists) {
+      const trimmed = artist.trim();
+      if (!trimmed || trimmed.toLowerCase() === "unknown artist") continue;
+      if (seen.has(trimmed.toLowerCase())) continue;
+      existing.push(trimmed);
+      seen.add(trimmed.toLowerCase());
+      if (existing.length > MAX_DISCOVERED_ARTISTS) {
+        existing.shift();
+      }
+    }
+    this.discoveredArtists.set(vibeName, existing);
+  }
+
+  private pickQueries(vibe: ActiveVibe, favoriteArtists: readonly string[]): string[] {
     const seeds = vibe.searchQueries.length > 0 ? vibe.searchQueries : [vibe.name];
     const cursor = this.queryCursor.get(vibe.name) ?? 0;
-    this.queryCursor.set(vibe.name, (cursor + 1) % seeds.length);
 
-    const picked: string[] = [];
-    for (let i = 0; i < Math.min(3, seeds.length); i += 1) {
-      const q = seeds[(cursor + i) % seeds.length];
-      if (q && !picked.includes(q)) picked.push(q);
+    // While initial seeds still have unused queries, consume them first (up to 3 per batch).
+    if (cursor < seeds.length) {
+      const batchSize = Math.min(3, seeds.length - cursor);
+      const picked = seeds.slice(cursor, cursor + batchSize);
+      this.queryCursor.set(vibe.name, cursor + batchSize);
+      return picked;
     }
-    return picked;
+
+    // Initial seed list exhausted: generate fresh queries from artists discovered in this mood
+    // and the user's favourite artists instead of looping the same initial queries.
+    const discovered = this.discoveredArtists.get(vibe.name) ?? [];
+    const artistPool: string[] = [];
+    const seen = new Set<string>();
+    for (const artist of [...discovered, ...favoriteArtists]) {
+      const lower = artist.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        artistPool.push(artist);
+      }
+    }
+
+    if (artistPool.length > 0) {
+      const expCursor = this.expansionCursor.get(vibe.name) ?? 0;
+      const expanded: string[] = [];
+      const vibeHint = vibe.name.trim();
+      const count = Math.min(3, artistPool.length);
+
+      for (let i = 0; i < count; i += 1) {
+        const artist = artistPool[(expCursor + i) % artistPool.length];
+        if (!artist) continue;
+        const query =
+          i % 2 === 0 && vibeHint
+            ? `${artist} ${vibeHint}`
+            : `artist:"${artist}"`;
+        if (!expanded.includes(query)) {
+          expanded.push(query);
+        }
+      }
+
+      this.expansionCursor.set(vibe.name, (expCursor + count) % artistPool.length);
+      return expanded;
+    }
+
+    // Only if no artists have been discovered or saved yet, fall back to rotating seeds.
+    const fallbackIndex = cursor % seeds.length;
+    this.queryCursor.set(vibe.name, cursor + 1);
+    const fallback = seeds[fallbackIndex];
+    return fallback ? [fallback] : [vibe.name];
   }
 
   private async fetchMatchingPlaylistTracks(vibe: ActiveVibe): Promise<SpotifyTrack[]> {
@@ -173,7 +245,6 @@ export class MusicIntelligenceEngine {
   private scoreTrack(
     track: SpotifyTrack,
     vibe: ActiveVibe,
-    recentIds: ReadonlySet<string>,
     favoriteArtists: readonly string[],
     fromUserPlaylist: boolean
   ): number {
@@ -181,7 +252,6 @@ export class MusicIntelligenceEngine {
     const lowerText = `${track.name} ${track.album}`.toLowerCase();
 
     if (fromUserPlaylist) score += 15;
-    if (recentIds.has(track.id)) score -= 45;
 
     for (const avoid of vibe.avoidKeywords) {
       if (lowerText.includes(avoid)) score -= 30;
