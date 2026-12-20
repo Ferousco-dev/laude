@@ -1,0 +1,17 @@
+{
+  "name": "laude",
+  "version": "0.1.0",
+  "description": "Adaptive music companion for developers that connects Claude Desktop to Spotify over MCP.",
+  "author": {
+    "name": "Feranmi Oresajo"
+  },
+  "license": "MIT",
+  "keywords": [
+    "laude",
+    "spotify",
+    "music",
+    "theme",
+    "focus",
+    "claude-code-mod"
+  ]
+}

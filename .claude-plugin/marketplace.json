@@ -1,0 +1,14 @@
+{
+  "name": "laude-marketplace",
+  "description": "Official Laude marketplace for Claude Desktop music integration with Spotify.",
+  "owner": {
+    "name": "Feranmi Oresajo"
+  },
+  "plugins": [
+    {
+      "name": "laude",
+      "source": "./claude-mod",
+      "description": "Adaptive music companion for developers that connects Claude Desktop to Spotify over MCP."
+    }
+  ]
+}
