@@ -1,0 +1,54 @@
+{
+  "name": "laude",
+  "version": "0.1.0",
+  "description": "An AI-powered adaptive music companion for developers via Claude Desktop MCP and Spotify.",
+  "author": "Feranmi Oresajo",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "bin": {
+    "laude": "./dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "laude",
+    "mcp",
+    "claude-desktop",
+    "spotify",
+    "music",
+    "adaptive-music",
+    "model-context-protocol"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/cli/index.js",
+    "check": "node scripts/check.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
+    "prepublishOnly": "pnpm run check && pnpm test && pnpm run build",
+    "start": "node dist/cli/index.js serve",
+    "install:claude": "node dist/cli/index.js install",
+    "connect": "node dist/cli/index.js connect",
+    "status": "node dist/cli/index.js status"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.25.2",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "typescript": "5.8.3"
+  }
+}

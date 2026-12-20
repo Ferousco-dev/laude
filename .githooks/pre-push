@@ -1,0 +1,28 @@
+#!/usr/bin/env sh
+set -eu
+
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then
+  echo "Push blocked (GIT-1): never push directly to main."
+  exit 1
+fi
+
+if printf '%s\n' "$BRANCH" | grep -Eiq '^(claude|agent|codex|ai|bot)[/-]'; then
+  echo "Push blocked (GIT-3): never name a branch after a tool or AI."
+  exit 1
+fi
+
+if ! printf '%s\n' "$BRANCH" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|security)/[a-z0-9-]+$'; then
+  echo "Push blocked (GIT-2): branch must match type/what-it-fixes."
+  exit 1
+fi
+
+if [ "${#BRANCH}" -gt 50 ]; then
+  echo "Push blocked (GIT-2): branch name must be 50 characters or fewer."
+  exit 1
+fi
+
+pnpm run check
+pnpm test
+pnpm run build

@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+set -eu
+
+MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$MSG_FILE")
+
+if [ "${#FIRST_LINE}" -gt 72 ]; then
+  echo "Commit failed (GIT-4): first line must be 72 characters or fewer."
+  exit 1
+fi
+
+if ! printf '%s\n' "$FIRST_LINE" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|security): .+[^.]$'; then
+  echo "Commit failed (GIT-4): use 'type: what changed' with no trailing period."
+  exit 1
+fi
+
+if grep -Eiq '(Co-Authored-By:.*(claude|anthropic|openai|gemini|cursor|copilot|ai|bot)|Generated with|🤖)' "$MSG_FILE"; then
+  echo "Commit failed (GIT-5): never add AI authors, co-authors, or Generated with footers."
+  exit 1
+fi
